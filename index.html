@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Location Stamper Pro - Ultra</title>
+
+    <!-- Favicon Camera Logo -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📷</text></svg>">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Bootstrap CSS (Hanya untuk komponen form tertentu) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+        }
+        
+        #map-preview {
+            height: 250px;
+            width: 100%;
+            border-radius: 12px;
+            z-index: 10;
+        }
+        
+        .canvas-container {
+            position: relative;
+            max-width: 100%;
+        }
+        
+        canvas {
+            max-width: 100%;
+            height: auto;
+            border-radius: 12px;
+            background: #e2e8f0;
+        }
+        /* Override Bootstrap for Tailwind compatibility */
+        
+        .bootstrap-scope .form-control {
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            font-size: 0.875rem;
+        }
+        
+        input[type="range"] {
+            accent-color: #2563eb;
+        }
+    </style>
+</head>
+
+<body class="text-slate-900 min-h-screen flex flex-col">
+
+    <div class="max-w-7xl mx-auto p-4 lg:p-10 flex-grow">
+        <header class="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-4xl font-extrabold tracking-tight text-slate-900">GeoPhoto Editor <span class="text-blue-600 text-lg">v3.0</span></h1>
+                <p class="text-slate-500 mt-1 font-medium">Kustomisasi watermark lokasi, ukuran peta, dan transparansi secara presisi.</p>
+            </div>
+            <button id="downloadBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl transition-all shadow-lg hover:shadow-blue-200 flex items-center gap-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Unduh Hasil Foto
+            </button>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+            <!-- PANEL KONTROL -->
+            <div class="lg:col-span-4 space-y-6">
+
+                <!-- Upload Section -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <label class="block text-sm font-bold text-slate-700 mb-3 uppercase tracking-wider">Sumber Foto</label>
+                    <div class="relative group">
+                        <input type="file" id="imageInput" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" />
+                        <div class="border-2 border-dashed border-slate-300 group-hover:border-blue-400 rounded-xl p-6 text-center transition-colors">
+                            <p class="text-slate-500 font-medium group-hover:text-blue-600">Klik atau seret foto ke sini</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map & Coordinates Section -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>                        Lokasi & Navigasi
+                    </h3>
+
+                    <div id="map-preview" class="border border-slate-200"></div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 uppercase">Latitude</label>
+                            <input type="number" id="latInput" step="0.000001" value="-7.21037" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 uppercase">Longitude</label>
+                            <input type="number" id="lngInput" step="0.000001" value="112.65236" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 pt-2 border-t">
+                        <div class="flex justify-between items-center">
+                            <label class="text-xs font-bold text-slate-600 uppercase">Zoom Peta</label>
+                            <span id="zoomVal" class="text-xs font-bold text-blue-600">15x</span>
+                        </div>
+                        <input type="range" id="zoomInput" min="1" max="19" value="15" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+
+                        <div class="flex justify-between items-center">
+                            <label class="text-xs font-bold text-slate-600 uppercase">Ukuran Peta Overlay</label>
+                            <span id="sizeVal" class="text-xs font-bold text-blue-600">30%</span>
+                        </div>
+                        <input type="range" id="sizeInput" min="10" max="50" value="30" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+
+                        <div class="flex justify-between items-center">
+                            <label class="text-xs font-bold text-slate-600 uppercase">Transparansi Peta</label>
+                            <span id="opacityVal" class="text-xs font-bold text-blue-600">100%</span>
+                        </div>
+                        <input type="range" id="opacityInput" min="0" max="100" value="100" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Information Text Section with Bootstrap Style -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4 bootstrap-scope">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>                        Informasi Teknis
+                    </h3>
+
+                    <div class="mb-3">
+                        <label class="form-label text-[10px] font-bold text-slate-400 uppercase">Waktu & Tanggal (Bootstrap Style)</label>
+                        <input type="text" id="dateInput" value="9 Apr 2026 00.33.42" class="form-control" placeholder="Contoh: 9 Apr 2026 00.33.42">
+                    </div>
+
+                    <div class="space-y-3">
+                        <input type="text" id="streetInput" value="Tambak Osowilangon" placeholder="Nama Jalan" class="form-control">
+                        <input type="text" id="districtInput" value="Kecamatan Benowo" placeholder="Kecamatan" class="form-control">
+                        <input type="text" id="cityInput" value="Surabaya" placeholder="Kota" class="form-control">
+                        <input type="text" id="provinceInput" value="Jawa Timur" placeholder="Provinsi" class="form-control">
+                    </div>
+                </div>
+            </div>
+
+            <!-- PREVIEW CANVAS -->
+            <div class="lg:col-span-8 flex flex-col gap-4">
+                <div class="flex items-center justify-between bg-slate-800 text-white px-6 py-4 rounded-2xl shadow-lg">
+                    <div class="flex items-center gap-4">
+                        <div class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                        <span class="text-sm font-bold tracking-widest uppercase">Live Render Engine</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400 font-mono">CANVAS RENDERER v3.0</div>
+                </div>
+
+                <div class="canvas-container shadow-2xl rounded-2xl overflow-hidden bg-slate-200 min-h-[500px] flex items-center justify-center">
+                    <canvas id="mainCanvas"></canvas>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 bg-blue-50 border border-blue-100 rounded-xl text-xs text-blue-800 leading-relaxed flex gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        <span>Gunakan pin peta untuk sinkronisasi koordinat otomatis. Canvas akan diperbarui secara real-time.</span>
+                    </div>
+                    <div class="p-4 bg-purple-50 border border-purple-100 rounded-xl text-xs text-purple-800 leading-relaxed flex gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+                        <span>Ukuran peta overlay sekarang dapat diatur mulai dari 10% hingga 50% dari lebar foto asli.</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="mt-auto py-8 border-t border-slate-200 bg-white">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-slate-500 text-sm font-semibold tracking-wide uppercase">
+                copyright @ <span id="currentYear"></span> UNTORO ID
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d', {
+            alpha: false
+        });
+        const imageInput = document.getElementById('imageInput');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        // State
+        let baseImage = null;
+        let mapMarker = null;
+        let mapInstance = null;
+        let staticMapImg = new Image();
+        staticMapImg.crossOrigin = "anonymous";
+
+        const inputIds = [
+            'latInput', 'lngInput', 'dateInput', 'streetInput',
+            'districtInput', 'cityInput', 'provinceInput',
+            'zoomInput', 'opacityInput', 'sizeInput'
+        ];
+
+        // Init Leaflet
+        function initMap() {
+            const lat = parseFloat(document.getElementById('latInput').value);
+            const lng = parseFloat(document.getElementById('lngInput').value);
+
+            mapInstance = L.map('map-preview', {
+                scrollWheelZoom: true
+            }).setView([lat, lng], 15);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OSM'
+            }).addTo(mapInstance);
+
+            mapMarker = L.marker([lat, lng], {
+                draggable: true
+            }).addTo(mapInstance);
+
+            // Sync from Map to Inputs
+            mapMarker.on('dragend', function(e) {
+                const pos = mapMarker.getLatLng();
+                document.getElementById('latInput').value = pos.lat.toFixed(6);
+                document.getElementById('lngInput').value = pos.lng.toFixed(6);
+                updateCanvas();
+            });
+
+            mapInstance.on('click', function(e) {
+                mapMarker.setLatLng(e.latlng);
+                document.getElementById('latInput').value = e.latlng.lat.toFixed(6);
+                document.getElementById('lngInput').value = e.latlng.lng.toFixed(6);
+                updateCanvas();
+            });
+        }
+
+        // Handle Image Upload
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    baseImage = img;
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    updateCanvas();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Event Listeners
+        inputIds.forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                const lat = parseFloat(document.getElementById('latInput').value) || 0;
+                const lng = parseFloat(document.getElementById('lngInput').value) || 0;
+                const zoom = document.getElementById('zoomInput').value;
+                const opacity = document.getElementById('opacityInput').value;
+                const size = document.getElementById('sizeInput').value;
+
+                // Update Labels
+                document.getElementById('zoomVal').innerText = `${zoom}x`;
+                document.getElementById('opacityVal').innerText = `${opacity}%`;
+                document.getElementById('sizeVal').innerText = `${size}%`;
+
+                if (id === 'latInput' || id === 'lngInput') {
+                    mapInstance.setView([lat, lng]);
+                    mapMarker.setLatLng([lat, lng]);
+                }
+
+                updateCanvas();
+            });
+        });
+
+        async function updateCanvas() {
+            if (!baseImage) {
+                renderPlaceholder();
+                return;
+            }
+            ctx.drawImage(baseImage, 0, 0);
+            await drawOverlays();
+        }
+
+        function renderPlaceholder() {
+            canvas.width = 1200;
+            canvas.height = 1500;
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 40px Plus Jakarta Sans';
+            ctx.fillText('Pilih Foto untuk Memulai', canvas.width / 2, canvas.height / 2);
+            drawOverlays();
+        }
+
+        async function drawOverlays() {
+            const padding = canvas.width * 0.05;
+            const fontSize = Math.max(16, canvas.width * 0.022);
+
+            // --- TEXT (Bottom Right) ---
+            ctx.save();
+            ctx.textAlign = 'right';
+            ctx.fillStyle = 'white';
+            ctx.shadowBlur = 6;
+            ctx.shadowColor = 'black';
+            ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+
+            const lat = document.getElementById('latInput').value;
+            const lng = document.getElementById('lngInput').value;
+            const coords = `${Math.abs(lat).toFixed(6)}S ${lng}E`;
+
+            const lines = [
+                document.getElementById('dateInput').value,
+                coords,
+                document.getElementById('streetInput').value,
+                document.getElementById('districtInput').value,
+                document.getElementById('cityInput').value,
+                document.getElementById('provinceInput').value
+            ];
+
+            lines.reverse().forEach((line, index) => {
+                ctx.fillText(line, canvas.width - padding, canvas.height - padding - (index * fontSize * 1.4));
+            });
+            ctx.restore();
+
+            // --- MAP OVERLAY (Bottom Left) ---
+            const sizePercent = document.getElementById('sizeInput').value / 100;
+            const mapSize = canvas.width * sizePercent;
+            const mapX = padding;
+            const mapY = canvas.height - padding - mapSize;
+
+            const latVal = document.getElementById('latInput').value;
+            const lngVal = document.getElementById('lngInput').value;
+            const zoomVal = document.getElementById('zoomInput').value;
+            const opacityVal = document.getElementById('opacityInput').value / 100;
+
+            ctx.save();
+            ctx.globalAlpha = opacityVal;
+            ctx.lineWidth = canvas.width * 0.005;
+            ctx.strokeStyle = 'white';
+            ctx.strokeRect(mapX, mapY, mapSize, mapSize);
+
+            // Fetching map image
+            const staticUrl = `https://static-maps.yandex.ru/1.x/?ll=${lngVal},${latVal}&z=${zoomVal}&l=map&size=450,450&pt=${lngVal},${latVal},pm2rdm`;
+            const tag = `${latVal}_${lngVal}_${zoomVal}`;
+
+            if (staticMapImg.getAttribute('data-tag') !== tag) {
+                staticMapImg.setAttribute('data-tag', tag);
+                staticMapImg.src = staticUrl;
+                staticMapImg.onload = () => updateCanvas();
+            }
+
+            if (staticMapImg.complete && staticMapImg.naturalHeight !== 0) {
+                ctx.drawImage(staticMapImg, mapX, mapY, mapSize, mapSize);
+            }
+            ctx.restore();
+
+            // --- COMPASS (Top Left) ---
+            const compassSize = canvas.width * 0.12;
+            const cx = padding + compassSize / 2;
+            const cy = padding + compassSize / 2;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, compassSize / 2, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.fill();
+            ctx.strokeStyle = 'white';
+            ctx.stroke();
+            ctx.fillStyle = 'white';
+            ctx.font = `bold ${compassSize/5}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.fillText('N', cx, cy - compassSize / 3);
+            ctx.restore();
+        }
+
+        downloadBtn.addEventListener('click', () => {
+            if (!baseImage) {
+                alert('Silakan unggah foto terlebih dahulu!');
+                return;
+            }
+            const link = document.createElement('a');
+            link.download = `GEO_PHOTO_${Date.now()}.jpg`;
+            link.href = canvas.toDataURL('image/jpeg', 0.95);
+            link.click();
+        });
+
+        // Set dynamic year on load
+        window.onload = () => {
+            document.getElementById('currentYear').innerText = new Date().getFullYear();
+            initMap();
+        };
+    </script>
+</body>
+
+</html>
